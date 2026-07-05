@@ -5,6 +5,7 @@
  * per this repo's convention for Discord.js-bound handlers (see CLAUDE.md).
  */
 
+import { DiscordAPIError, RESTJSONErrorCodes } from 'discord.js'
 import { BotClient } from '@/types/discord'
 import { CommsCalendarDatabaseManager } from './database'
 import { getUpcomingSignificantDays } from './calculator'
@@ -13,6 +14,10 @@ import { SIGNIFICANT_DAYS, WINDOW_DAYS } from './config'
 
 const MESSAGE_KEY = 'comms_calendar_message_id'
 const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000 // Daily is enough for a weekly-granularity display.
+
+function isUnknownMessageError (error: unknown): boolean {
+  return error instanceof DiscordAPIError && error.code === RESTJSONErrorCodes.UnknownMessage
+}
 
 /** Find or create the standing #comms-cal message, then start the daily refresh loop. */
 export function startCommsCalendarService (client: BotClient) {
@@ -43,12 +48,13 @@ async function initMessage (client: BotClient, channelId: string): Promise<void>
       try {
         await channel.messages.fetch(existingMsgId)
         return // Reuse — refreshMessage() will update it.
-      } catch {
+      } catch (error) {
+        if (!isUnknownMessageError(error)) throw error
         // Message was deleted — fall through to create a new one.
       }
     }
 
-    const embed = buildCommsCalendarEmbed([])
+    const embed = buildCommsCalendarEmbed([], WINDOW_DAYS)
     const msg = await channel.send({ embeds: [embed] })
     db.setConfigValue(MESSAGE_KEY, msg.id)
   } catch (error) {
@@ -63,12 +69,20 @@ async function refreshMessage (client: BotClient, channelId: string): Promise<vo
 
   try {
     const channel = await client.channels.fetch(channelId)
-    if (!channel || !channel.isTextBased() || !('messages' in channel)) return
+    if (!channel || !channel.isTextBased() || !('messages' in channel) || !('send' in channel)) return
 
     const upcoming = getUpcomingSignificantDays(new Date(), SIGNIFICANT_DAYS, WINDOW_DAYS)
-    const embed = buildCommsCalendarEmbed(upcoming)
-    const msg = await channel.messages.fetch(messageId)
-    await msg.edit({ embeds: [embed] })
+    const embed = buildCommsCalendarEmbed(upcoming, WINDOW_DAYS)
+
+    try {
+      const msg = await channel.messages.fetch(messageId)
+      await msg.edit({ embeds: [embed] })
+    } catch (error) {
+      if (!isUnknownMessageError(error)) throw error
+      // Standing message was deleted — recreate it so future refreshes can resume.
+      const msg = await channel.send({ embeds: [embed] })
+      db.setConfigValue(MESSAGE_KEY, msg.id)
+    }
   } catch (error) {
     console.error('[Comms Calendar] Failed to refresh standing message:', error)
   }

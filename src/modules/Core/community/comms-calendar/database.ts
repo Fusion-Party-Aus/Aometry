@@ -22,6 +22,7 @@ export class CommsCalendarDatabaseManager {
     } else if (CommsCalendarDatabaseManager.instance) {
       this.db = CommsCalendarDatabaseManager.instance
     } else {
+      console.warn('[Comms Calendar] No database provided — falling back to in-memory storage (config will not persist).')
       this.db = new Database(':memory:')
     }
     this.initializeTables()

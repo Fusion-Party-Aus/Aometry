@@ -4,6 +4,10 @@
 
 import { SignificantDay, UpcomingSignificantDay } from './types'
 
+function isLeapYear (year: number): boolean {
+  return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0
+}
+
 /**
  * Resolve each configured day to its next occurrence on/after `today` (UTC calendar dates,
  * rolling to next year if this year's occurrence has passed), and return those falling
@@ -19,10 +23,18 @@ export function getUpcomingSignificantDays (
 
   const results: UpcomingSignificantDay[] = []
   for (const day of days) {
-    let candidateMs = Date.UTC(today.getUTCFullYear(), day.month - 1, day.day)
+    let year = today.getUTCFullYear()
+    let candidateMs = Date.UTC(year, day.month - 1, day.day)
     if (candidateMs < todayMidnight) {
-      candidateMs = Date.UTC(today.getUTCFullYear() + 1, day.month - 1, day.day)
+      year += 1
+      candidateMs = Date.UTC(year, day.month - 1, day.day)
     }
+
+    // Feb 29 only exists in leap years — Date.UTC would otherwise silently overflow
+    // into March 1 of a non-leap year. Skip rather than resolve to a wrong date.
+    const isFeb29 = day.month === 2 && day.day === 29
+    if (isFeb29 && !isLeapYear(year)) continue
+
     if (candidateMs <= windowEndMs) {
       results.push({ day, date: new Date(candidateMs) })
     }

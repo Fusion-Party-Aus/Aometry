@@ -28,6 +28,16 @@ describe('buildCommsCalendarEmbed', () => {
     expect(JSON.stringify(embed.data)).toContain('WHO-designated day.')
   })
 
+  it('reflects the configured window size in the empty-state message rather than a hardcoded "week"', () => {
+    const embed = buildCommsCalendarEmbed([], 14)
+    expect(JSON.stringify(embed.data)).toContain('14 days')
+  })
+
+  it('falls back to a generic label when no window size is passed', () => {
+    const embed = buildCommsCalendarEmbed([])
+    expect(JSON.stringify(embed.data).toLowerCase()).toContain('no upcoming')
+  })
+
   it('lists multiple days, each represented', () => {
     const second: UpcomingSignificantDay = {
       day: { name: 'Human Rights Day', month: 12, day: 10 },

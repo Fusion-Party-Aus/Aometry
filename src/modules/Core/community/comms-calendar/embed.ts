@@ -12,14 +12,15 @@ function formatEntry (item: UpcomingSignificantDay): string {
 }
 
 /** Build the #comms-cal standing embed from the days upcoming in the configured window. */
-export function buildCommsCalendarEmbed (upcoming: UpcomingSignificantDay[]): EmbedBuilder {
+export function buildCommsCalendarEmbed (upcoming: UpcomingSignificantDay[], windowDays?: number): EmbedBuilder {
   const embed = new EmbedBuilder()
     .setTitle('📅 Comms Calendar — Upcoming Days of Significance')
     .setColor(0x5c9de0)
     .setTimestamp()
 
   if (upcoming.length === 0) {
-    embed.setDescription('No upcoming days of significance in the next week.')
+    const windowLabel = windowDays ? `next ${windowDays} days` : 'configured window'
+    embed.setDescription(`No upcoming days of significance in the ${windowLabel}.`)
     return embed
   }
 
