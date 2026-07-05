@@ -2,6 +2,7 @@ import { Events, ActivityType } from 'discord.js'
 import { createEvent } from '@/builders/EventBuilder'
 import { loadCommands } from '@/handler/commandHandler'
 import Logger from '@/utilities/Logger'
+import { startEventsCalendarService } from '@/modules/Core/community/events-calendar/timer'
 
 export default createEvent(Events.ClientReady, {
   once: true,
@@ -49,5 +50,6 @@ export default createEvent(Events.ClientReady, {
     Logger.line()
 
     client.startRepositoryHeartbeat()
+    startEventsCalendarService(client)
   }
 })
